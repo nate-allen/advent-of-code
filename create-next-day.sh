@@ -20,11 +20,20 @@ fi
 
 echo "Selected year directory: $YEAR_DIR"
 
+# Step 2b: Prompt for the language, default to Python
+read -p "Enter the language (php/py) [py]: " CHOSEN_LANG
+CHOSEN_LANG=${CHOSEN_LANG:-py} # Use Python if no input is provided
+
+if ! [[ $CHOSEN_LANG =~ ^(php|py)$ ]]; then
+  echo "Invalid language. Please enter php or py."
+  exit 1
+fi
+
 # Step 3: Identify the most recent completed day
-if [ -z "$(ls "$YEAR_DIR" | grep -E 'day-[0-9]{2}\.php')" ]; then
+if [ -z "$(ls "$YEAR_DIR" | grep -E 'day-[0-9]{2}\.(php|py)$')" ]; then
   LAST_DAY=0
 else
-  LAST_DAY=$(ls "$YEAR_DIR" | grep -E 'day-[0-9]{2}\.php' | sed -E 's/day-([0-9]{2})\.php/\1/' | sort -n | tail -n 1)
+  LAST_DAY=$(ls "$YEAR_DIR" | grep -E 'day-[0-9]{2}\.(php|py)$' | sed -E 's/day-([0-9]{2})\.(php|py)/\1/' | sort -n | tail -n 1)
   LAST_DAY=$((10#$LAST_DAY)) # Convert to a proper base-10 number
 fi
 NEXT_DAY=$((LAST_DAY + 1))
@@ -49,7 +58,7 @@ fi
 CHOSEN_DAY=$(printf "%02d" $((10#$CHOSEN_DAY)))
 
 # Step 5: Check if the file already exists
-NEW_FILE="$YEAR_DIR/day-$CHOSEN_DAY.php"
+NEW_FILE="$YEAR_DIR/day-$CHOSEN_DAY.$CHOSEN_LANG"
 if [ -f "$NEW_FILE" ]; then
   echo "File $NEW_FILE already exists. Aborting."
   exit 1
@@ -57,6 +66,9 @@ fi
 
 # Step 6: Copy template and rename it
 TEMPLATE_FILE="template"
+if [ "$CHOSEN_LANG" = "py" ]; then
+  TEMPLATE_FILE="template.py"
+fi
 if [ ! -f "$TEMPLATE_FILE" ]; then
   echo "Template file '$TEMPLATE_FILE' not found. Please ensure it exists in the current directory."
   exit 1
@@ -75,6 +87,18 @@ sed -i '' \
   "$NEW_FILE"
 
 echo "Replaced placeholders in: $NEW_FILE"
+
+# Step 7b: Python days import a shared runner (aoc.py) from their year directory.
+# If this year doesn't have one yet, copy it from the most recent year that does.
+if [ "$CHOSEN_LANG" = "py" ] && [ ! -f "$YEAR_DIR/aoc.py" ]; then
+  LATEST_RUNNER=$(ls -d [0-9][0-9][0-9][0-9]/aoc.py 2>/dev/null | sort | tail -n 1)
+  if [ -n "$LATEST_RUNNER" ]; then
+    cp "$LATEST_RUNNER" "$YEAR_DIR/aoc.py"
+    echo "Copied shared runner from: $LATEST_RUNNER"
+  else
+    echo "Warning: no aoc.py found to copy. $NEW_FILE needs one next to it."
+  fi
+fi
 
 # Step 8: Create empty input files
 DATA_DIR="$YEAR_DIR/data"
